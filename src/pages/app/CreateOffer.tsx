@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { pdf } from "@react-pdf/renderer";
 import { 
   ArrowLeft, 
   Save, 
@@ -9,7 +10,13 @@ import {
   User,
   Building2,
   Calendar,
-  Coins
+  Coins,
+  Share2,
+  Download,
+  Mail,
+  X,
+  Check,
+  Loader2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +29,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import AppLayout from "@/components/app/AppLayout";
+import OfferPDF from "@/components/pdf/OfferPDF";
+import { useToast } from "@/hooks/use-toast";
 
 interface OfferItem {
   id: string;
@@ -30,6 +45,18 @@ interface OfferItem {
   quantity: number;
   unit: string;
   unitPrice: number;
+}
+
+interface CompanyProfile {
+  companyName: string;
+  cui?: string;
+  registrationNumber?: string;
+  address?: string;
+  bankAccount?: string;
+  bankName?: string;
+  currency: string;
+  vatRate: string;
+  logo?: string | null;
 }
 
 const units = [
@@ -41,6 +68,8 @@ const units = [
 ];
 
 const CreateOffer = () => {
+  const { toast } = useToast();
+  
   const [offerTitle, setOfferTitle] = useState("");
   const [validUntil, setValidUntil] = useState("");
   const [currency, setCurrency] = useState("EUR");
@@ -58,6 +87,36 @@ const CreateOffer = () => {
   const [discountValue, setDiscountValue] = useState(0);
   const [vatRate, setVatRate] = useState(19);
   const [notes, setNotes] = useState("");
+
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfile>({
+    companyName: "Firma Mea",
+    currency: "EUR",
+    vatRate: "19",
+  });
+
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [showShareDialog, setShowShareDialog] = useState(false);
+  const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+
+  // Load company profile from localStorage
+  useEffect(() => {
+    const savedProfile = localStorage.getItem("company_profile");
+    if (savedProfile) {
+      const profile = JSON.parse(savedProfile);
+      setCompanyProfile(profile);
+      setCurrency(profile.currency || "EUR");
+      setVatRate(parseInt(profile.vatRate) || 19);
+    }
+  }, []);
+
+  const generateOfferNumber = () => {
+    const date = new Date();
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const random = String(Math.floor(Math.random() * 1000)).padStart(3, "0");
+    return `OFF-${year}${month}-${random}`;
+  };
 
   const addItem = () => {
     const newItem: OfferItem = {
@@ -110,6 +169,117 @@ const CreateOffer = () => {
     }).format(amount);
   };
 
+  const generatePDF = async () => {
+    setIsGenerating(true);
+    
+    try {
+      const offerNumber = generateOfferNumber();
+      
+      const pdfDocument = (
+        <OfferPDF
+          offerTitle={offerTitle}
+          offerNumber={offerNumber}
+          validUntil={validUntil ? new Date(validUntil).toLocaleDateString('ro-RO') : ""}
+          currency={currency}
+          clientName={clientName}
+          clientCompany={clientCompany}
+          clientEmail={clientEmail}
+          clientAddress={clientAddress}
+          items={items}
+          subtotal={calculateSubtotal()}
+          discount={calculateDiscount()}
+          discountType={discountType}
+          discountValue={discountValue}
+          vat={calculateVAT()}
+          vatRate={vatRate}
+          total={calculateTotal()}
+          notes={notes}
+          companyProfile={companyProfile}
+          showWatermark={true}
+        />
+      );
+
+      const blob = await pdf(pdfDocument).toBlob();
+      const url = URL.createObjectURL(blob);
+      
+      setPdfBlob(blob);
+      setPdfUrl(url);
+      setShowShareDialog(true);
+      
+      toast({
+        title: "PDF generat cu succes!",
+        description: "Poți descărca sau partaja oferta.",
+      });
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      toast({
+        title: "Eroare la generarea PDF",
+        description: "Te rugăm să încerci din nou.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const downloadPDF = () => {
+    if (pdfUrl) {
+      const link = document.createElement("a");
+      link.href = pdfUrl;
+      link.download = `${offerTitle || "Oferta"}-${generateOfferNumber()}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      toast({
+        title: "PDF descărcat!",
+        description: "Verifică folderul de descărcări.",
+      });
+    }
+  };
+
+  const shareViaEmail = () => {
+    const subject = encodeURIComponent(`Ofertă: ${offerTitle || "Ofertă de preț"}`);
+    const body = encodeURIComponent(
+      `Bună ziua,\n\nVă trimit atașat oferta de preț pentru ${offerTitle || "serviciile solicitate"}.\n\nCu stimă,\n${companyProfile.companyName}`
+    );
+    window.open(`mailto:${clientEmail}?subject=${subject}&body=${body}`);
+  };
+
+  const shareViaWhatsApp = () => {
+    const text = encodeURIComponent(
+      `Bună! Ți-am trimis oferta pentru ${offerTitle || "serviciile solicitate"}. Total: ${formatCurrency(calculateTotal())}`
+    );
+    window.open(`https://wa.me/?text=${text}`);
+  };
+
+  const saveDraft = () => {
+    const draft = {
+      offerTitle,
+      validUntil,
+      currency,
+      clientName,
+      clientCompany,
+      clientEmail,
+      clientAddress,
+      items,
+      discountType,
+      discountValue,
+      vatRate,
+      notes,
+      savedAt: new Date().toISOString(),
+    };
+    
+    const drafts = JSON.parse(localStorage.getItem("offer_drafts") || "[]");
+    drafts.push(draft);
+    localStorage.setItem("offer_drafts", JSON.stringify(drafts));
+    
+    toast({
+      title: "Ciornă salvată!",
+      description: "Poți continua editarea mai târziu.",
+    });
+  };
+
   return (
     <AppLayout>
       <div className="p-6 lg:p-8 max-w-6xl mx-auto">
@@ -127,13 +297,17 @@ const CreateOffer = () => {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <Button variant="outline">
+            <Button variant="outline" onClick={saveDraft}>
               <Save className="w-4 h-4" />
               Salvează ciornă
             </Button>
-            <Button variant="accent">
-              <FileDown className="w-4 h-4" />
-              Generează PDF
+            <Button variant="accent" onClick={generatePDF} disabled={isGenerating}>
+              {isGenerating ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <FileDown className="w-4 h-4" />
+              )}
+              {isGenerating ? "Se generează..." : "Generează PDF"}
             </Button>
           </div>
         </div>
@@ -406,11 +580,21 @@ const CreateOffer = () => {
               </div>
               
               <div className="space-y-3">
-                <Button variant="accent" size="lg" className="w-full">
-                  <FileDown className="w-5 h-5" />
-                  Generează PDF
+                <Button 
+                  variant="accent" 
+                  size="lg" 
+                  className="w-full"
+                  onClick={generatePDF}
+                  disabled={isGenerating}
+                >
+                  {isGenerating ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <FileDown className="w-5 h-5" />
+                  )}
+                  {isGenerating ? "Se generează..." : "Generează PDF"}
                 </Button>
-                <Button variant="outline" size="lg" className="w-full">
+                <Button variant="outline" size="lg" className="w-full" onClick={saveDraft}>
                   <Save className="w-5 h-5" />
                   Salvează ciornă
                 </Button>
@@ -419,6 +603,64 @@ const CreateOffer = () => {
           </div>
         </div>
       </div>
+
+      {/* Share Dialog */}
+      <Dialog open={showShareDialog} onOpenChange={setShowShareDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Check className="w-5 h-5 text-success" />
+              PDF generat cu succes!
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <p className="text-sm text-muted-foreground">
+              Oferta ta este gata. Alege cum dorești să o partajezi:
+            </p>
+            
+            <div className="grid gap-3">
+              <Button 
+                variant="default" 
+                className="w-full justify-start gap-3"
+                onClick={downloadPDF}
+              >
+                <Download className="w-5 h-5" />
+                Descarcă PDF
+              </Button>
+              
+              <Button 
+                variant="outline" 
+                className="w-full justify-start gap-3"
+                onClick={shareViaEmail}
+              >
+                <Mail className="w-5 h-5" />
+                Trimite pe email
+              </Button>
+              
+              <Button 
+                variant="outline" 
+                className="w-full justify-start gap-3"
+                onClick={shareViaWhatsApp}
+              >
+                <Share2 className="w-5 h-5" />
+                Partajează pe WhatsApp
+              </Button>
+            </div>
+            
+            {pdfUrl && (
+              <div className="mt-4 p-4 bg-secondary rounded-lg">
+                <p className="text-xs text-muted-foreground mb-2">Preview PDF:</p>
+                <iframe 
+                  src={pdfUrl} 
+                  className="w-full h-48 rounded border border-border"
+                  title="PDF Preview"
+                />
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 };
