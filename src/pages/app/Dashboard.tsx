@@ -1,114 +1,159 @@
+// src/pages/app/Dashboard.tsx (adaug la început, după header)
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { 
-  Plus, 
-  FileText, 
-  TrendingUp, 
+import { useTranslation } from "react-i18next";
+import {
+  Plus,
+  FileText,
+  TrendingUp,
   Users,
   ArrowRight,
   Clock,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Loader2,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import AppLayout from "@/components/app/AppLayout";
-
-// Mock data
-const stats = [
-  { 
-    name: "Oferte luna asta", 
-    value: "12", 
-    change: "+3 față de luna trecută",
-    icon: FileText,
-    color: "text-primary"
-  },
-  { 
-    name: "Valoare totală", 
-    value: "€24,500", 
-    change: "+15% față de luna trecută",
-    icon: TrendingUp,
-    color: "text-success"
-  },
-  { 
-    name: "Clienți activi", 
-    value: "8", 
-    change: "+2 noi luna asta",
-    icon: Users,
-    color: "text-accent"
-  },
-];
-
-const recentOffers = [
-  {
-    id: "1",
-    title: "Website redesign pentru TechCorp",
-    client: "TechCorp SRL",
-    total: "€3,500",
-    status: "sent",
-    date: "2 ore în urmă",
-  },
-  {
-    id: "2",
-    title: "Consultanță marketing Q1",
-    client: "Marketing Pro",
-    total: "€1,200",
-    status: "accepted",
-    date: "1 zi în urmă",
-  },
-  {
-    id: "3",
-    title: "Aplicație mobilă MVP",
-    client: "StartupXYZ",
-    total: "€8,000",
-    status: "draft",
-    date: "3 zile în urmă",
-  },
-  {
-    id: "4",
-    title: "Mentenanță website - pachet anual",
-    client: "Restaurant La Bella",
-    total: "€600",
-    status: "sent",
-    date: "5 zile în urmă",
-  },
-  {
-    id: "5",
-    title: "Logo și identitate vizuală",
-    client: "Florin Popescu PFA",
-    total: "€450",
-    status: "rejected",
-    date: "1 săptămână în urmă",
-  },
-];
-
-const statusConfig = {
-  draft: { label: "Ciornă", icon: Clock, className: "bg-muted text-muted-foreground" },
-  sent: { label: "Trimis", icon: AlertCircle, className: "bg-primary/10 text-primary" },
-  accepted: { label: "Acceptat", icon: CheckCircle2, className: "bg-success/10 text-success" },
-  rejected: { label: "Respins", icon: AlertCircle, className: "bg-destructive/10 text-destructive" },
-};
+import { useAuth } from "../../contexts/AuthContext";
+import { getDashboardStats, getUserProfile } from "@/services/firestore";
+import type { Offer } from "@/services/firestore";
 
 const Dashboard = () => {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(true); // Default true ca să nu arate banner aiurea
+  const [stats, setStats] = useState({
+    offersThisMonth: 0,
+    totalValue: 0,
+    activeClients: 0,
+  });
+  const [recentOffers, setRecentOffers] = useState<Offer[]>([]);
+
+  const statusConfig = {
+    draft: { label: t("dashboard.status.draft"), icon: Clock, className: "bg-muted text-muted-foreground" },
+    sent: { label: t("dashboard.status.sent"), icon: AlertCircle, className: "bg-primary/10 text-primary" },
+    accepted: { label: t("dashboard.status.accepted"), icon: CheckCircle2, className: "bg-success/10 text-success" },
+    rejected: { label: t("dashboard.status.rejected"), icon: AlertCircle, className: "bg-destructive/10 text-destructive" },
+  };
+
+  useEffect(() => {
+    loadDashboardData();
+  }, [user]);
+
+  const loadDashboardData = async () => {
+    if (!user) return;
+    try {
+      setLoading(true);
+      
+      // Verificăm dacă utilizatorul a completat onboarding-ul
+      const userProfile = await getUserProfile(user.uid);
+      setHasCompletedOnboarding(userProfile?.hasCompletedOnboarding || false);
+      
+      const data = await getDashboardStats(user.uid);
+      setStats({
+        offersThisMonth: data.offersThisMonth,
+        totalValue: data.totalValue,
+        activeClients: data.activeClients,
+      });
+      setRecentOffers(data.recentOffers);
+    } catch (error) {
+      console.error("Error loading dashboard:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const formatCurrency = (amount: number, currency: string = "EUR") => {
+    return new Intl.NumberFormat("ro-RO", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  };
+
+  const getTimeAgo = (dateString: string) => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffDays = Math.floor((now.getTime() - date.getTime()) / 86400000);
+    if (diffDays < 1) return "Azi";
+    if (diffDays < 7) return `${diffDays}z`;
+    return date.toLocaleDateString();
+  };
+
+  if (loading) {
+    return (
+      <AppLayout>
+        <div className="flex items-center justify-center h-[60vh]">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      </AppLayout>
+    );
+  }
+
+  const statsData = [
+    {
+      name: t("dashboard.offersThisMonth"),
+      value: stats.offersThisMonth.toString(),
+      change: t("dashboard.changeVsLastMonth", { n: 3 }),
+      icon: FileText,
+      color: "text-primary",
+    },
+    {
+      name: t("dashboard.totalValue"),
+      value: formatCurrency(stats.totalValue),
+      change: t("dashboard.changePercentage", { n: 15 }),
+      icon: TrendingUp,
+      color: "text-success",
+    },
+  ];
+
   return (
     <AppLayout>
       <div className="p-6 lg:p-8">
+        {/* BANNER ONBOARDING INCOMPLET */}
+       {!hasCompletedOnboarding && (
+  <div className="mb-6 bg-warning/10 border border-warning/30 rounded-xl p-4 flex items-start gap-3">
+    <div className="w-10 h-10 rounded-full bg-warning/20 flex items-center justify-center flex-shrink-0">
+      <AlertTriangle className="w-5 h-5 text-warning" />
+    </div>
+    <div className="flex-1">
+      <h3 className="font-semibold text-foreground mb-1">
+        {t("dashboard.onboardingIncomplete.title")}
+      </h3>
+      <p className="text-sm text-muted-foreground mb-3">
+        {t("dashboard.onboardingIncomplete.desc")}
+      </p>
+      <Link to="/onboarding">
+        <Button variant="accent" size="sm">
+          {t("dashboard.onboardingIncomplete.cta")}
+        </Button>
+      </Link>
+    </div>
+  </div>
+)}
+
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-2xl lg:text-3xl font-bold text-foreground">Dashboard</h1>
-            <p className="text-muted-foreground mt-1">Bine ai revenit! Iată un sumar al activității tale.</p>
+            <h1 className="text-2xl lg:text-3xl font-bold text-foreground">{t("dashboard.title")}</h1>
+            <p className="text-muted-foreground mt-1">{t("dashboard.subtitle")}</p>
           </div>
           <Link to="/app/offers/new">
             <Button variant="accent" size="lg" className="group">
               <Plus className="w-5 h-5" />
-              Creează ofertă
+              {t("dashboard.createOffer")}
               <ArrowRight className="w-4 h-4 opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all" />
             </Button>
           </Link>
         </div>
 
         {/* Stats */}
-        <div className="grid md:grid-cols-3 gap-6 mb-8">
-          {stats.map((stat) => (
+        <div className="grid md:grid-cols-2 gap-6 mb-8">
+          {statsData.map((stat) => (
             <div key={stat.name} className="stats-card">
               <div className="flex items-start justify-between">
                 <div>
@@ -127,46 +172,64 @@ const Dashboard = () => {
         {/* Recent Offers */}
         <div className="bg-card rounded-xl border border-border overflow-hidden">
           <div className="flex items-center justify-between p-6 border-b border-border">
-            <h2 className="text-lg font-semibold text-foreground">Oferte recente</h2>
-            <Link to="/app/offers" className="text-primary hover:text-primary/80 text-sm font-medium flex items-center gap-1">
-              Vezi toate
+            <h2 className="text-lg font-semibold text-foreground">{t("dashboard.recentOffers")}</h2>
+            <Link
+              to="/app/offers"
+              className="text-primary hover:text-primary/80 text-sm font-medium flex items-center gap-1"
+            >
+              {t("common.seeAll")}
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
-          
-          <div className="divide-y divide-border">
-            {recentOffers.map((offer) => {
-              const status = statusConfig[offer.status as keyof typeof statusConfig];
-              return (
-                <Link
-                  key={offer.id}
-                  to={`/app/offers/${offer.id}`}
-                  className="flex items-center justify-between p-4 hover:bg-secondary/50 transition-colors"
-                >
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                      <FileText className="w-5 h-5 text-primary" />
+
+          {recentOffers.length === 0 ? (
+            <div className="text-center py-12">
+              <FileText className="w-12 h-12 text-muted-foreground/50 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-foreground mb-2">{t("dashboard.noOffersTitle")}</h3>
+              <p className="text-muted-foreground mb-4">{t("dashboard.noOffersDesc")}</p>
+              <Link to="/app/offers/new">
+                <Button variant="accent">
+                  <Plus className="w-4 h-4" />
+                  {t("dashboard.createFirstOffer")}
+                </Button>
+              </Link>
+            </div>
+          ) : (
+            <div className="divide-y divide-border">
+              {recentOffers.map((offer) => {
+                const status = statusConfig[offer.status];
+                return (
+                  <Link
+                    key={offer.id}
+                    to={`/app/offers/${offer.id}`}
+                    className="flex items-center justify-between p-4 hover:bg-secondary/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-4 min-w-0">
+                      <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                        <FileText className="w-5 h-5 text-primary" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-medium text-foreground truncate">{offer.offerTitle}</p>
+                        <p className="text-sm text-muted-foreground">{offer.clientName}</p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="font-medium text-foreground truncate">{offer.title}</p>
-                      <p className="text-sm text-muted-foreground">{offer.client}</p>
+                    <div className="flex items-center gap-4 ml-4">
+                      <span className={`px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 ${status.className}`}>
+                        <status.icon className="w-3 h-3" />
+                        {status.label}
+                      </span>
+                      <div className="text-right hidden sm:block">
+                        <p className="font-semibold text-foreground">
+                          {formatCurrency(offer.total, offer.currency)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{getTimeAgo(offer.createdAt)}</p>
+                      </div>
                     </div>
-                  </div>
-                  
-                  <div className="flex items-center gap-4 ml-4">
-                    <span className={`px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 ${status.className}`}>
-                      <status.icon className="w-3 h-3" />
-                      {status.label}
-                    </span>
-                    <div className="text-right hidden sm:block">
-                      <p className="font-semibold text-foreground">{offer.total}</p>
-                      <p className="text-xs text-muted-foreground">{offer.date}</p>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </AppLayout>

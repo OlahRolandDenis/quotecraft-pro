@@ -1,97 +1,109 @@
+// src/pages/Pricing.tsx
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Check, X, ArrowLeft } from "lucide-react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 
-const plans = [
-  {
-    name: "Free",
-    price: "0",
-    period: "",
-    description: "Perfect pentru a testa aplicația și a vedea cum funcționează.",
-    features: [
-      { name: "3 oferte pe lună", included: true },
-      { name: "1 template PDF basic", included: true },
-      { name: "Export PDF", included: true },
-      { name: "Date firmă & logo", included: true },
-      { name: "Watermark pe PDF", included: true, note: "mic, în footer" },
-      { name: "Template-uri premium", included: false },
-      { name: "Salvare clienți", included: false },
-      { name: "Culori personalizate", included: false },
-      { name: "Duplicare oferte", included: false },
-    ],
-    cta: "Începe gratuit",
-    popular: false,
-  },
-  {
-    name: "Pro",
-    price: "9",
-    period: "/lună",
-    description: "Pentru freelanceri și consultanți activi care trimit oferte regulat.",
-    features: [
-      { name: "Oferte nelimitate", included: true },
-      { name: "Template-uri premium", included: true },
-      { name: "Export PDF", included: true },
-      { name: "Date firmă & logo", included: true },
-      { name: "Fără watermark", included: true },
-      { name: "Salvare clienți", included: true },
-      { name: "Culori personalizate", included: true },
-      { name: "Duplicare oferte", included: true },
-      { name: "Suport prioritar", included: false },
-    ],
-    cta: "Alege Pro",
-    popular: true,
-  },
-  {
-    name: "Business",
-    price: "29",
-    period: "/lună",
-    description: "Pentru agenții și echipe care au nevoie de funcții avansate.",
-    features: [
-      { name: "Toate din Pro", included: true },
-      { name: "Utilizatori multipli", included: true },
-      { name: "Status avansat oferte", included: true },
-      { name: "Rapoarte & statistici", included: true },
-      { name: "Suport prioritar", included: true },
-      { name: "API access", included: true },
-      { name: "Integrări custom", included: true },
-      { name: "Onboarding dedicat", included: true },
-      { name: "SLA garantat", included: true },
-    ],
-    cta: "Contactează-ne",
-    popular: false,
-  },
-];
-
 const Pricing = () => {
+  const { t } = useTranslation();
+
+  const plans = [
+    {
+      key: "free",
+      name: t("pricing.plans.free.name"),
+      price: t("pricing.plans.free.price"),
+      description: t("pricing.plans.free.description"),
+      cta: t("pricing.plans.free.cta"),
+      popular: false,
+      planType: "free",
+      features: [
+        { name: t("pricing.features.offersPerMonth", { n: 3 }), included: true },
+        { name: t("pricing.features.basicTemplate"), included: true },
+        { name: t("pricing.features.exportPdf"), included: true },
+        { name: t("pricing.features.companyData"), included: true },
+        { name: t("pricing.features.watermark"), included: true, note: t("pricing.watermarkNote", "mic, în footer") },
+        { name: t("pricing.features.premiumTemplates"), included: false },
+        { name: t("pricing.features.saveClients"), included: false },
+        { name: t("pricing.features.customColors"), included: false },
+        { name: t("pricing.features.duplicateOffers"), included: false },
+      ],
+    },
+    {
+      key: "pro",
+      name: t("pricing.plans.pro.name"),
+      price: t("pricing.plans.pro.price"),
+      description: t("pricing.plans.pro.description"),
+      cta: t("pricing.plans.pro.cta"),
+      popular: true,
+      planType: "pro",
+      features: [
+        { name: t("pricing.features.unlimitedOffers"), included: true },
+        { name: t("pricing.features.premiumTemplates"), included: true },
+        { name: t("pricing.features.exportPdf"), included: true },
+        { name: t("pricing.features.companyData"), included: true },
+        { name: t("pricing.features.noWatermark"), included: true },
+        { name: t("pricing.features.saveClients"), included: true },
+        { name: t("pricing.features.customColors"), included: true },
+        { name: t("pricing.features.duplicateOffers"), included: true },
+        { name: t("pricing.features.prioritySupport"), included: false },
+      ],
+    },
+    {
+      key: "business",
+      name: t("pricing.plans.business.name"),
+      price: t("pricing.plans.business.price"),
+      description: t("pricing.plans.business.description"),
+      cta: t("pricing.plans.business.cta"),
+      popular: false,
+      planType: "business",
+      features: [
+        { name: t("pricing.features.allPro"), included: true },
+        { name: t("pricing.features.multipleUsers"), included: true },
+        { name: t("pricing.features.advancedStatus"), included: true },
+        { name: t("pricing.features.reports"), included: true },
+        { name: t("pricing.features.prioritySupport"), included: true },
+        { name: t("pricing.features.apiAccess"), included: true },
+        { name: t("pricing.features.customIntegrations"), included: true },
+        { name: t("pricing.features.dedicatedOnboarding"), included: true },
+        { name: t("pricing.features.sla"), included: true },
+      ],
+    },
+  ];
+
+  const getButtonLink = (plan: typeof plans[0]) => {
+    return plan.planType === "free" ? "/signup" : "/checkout";
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      
+
       <main className="pt-32 pb-20">
         <div className="section-container">
           {/* Back link */}
-          <Link to="/" className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8"
+          >
             <ArrowLeft className="w-4 h-4" />
-            Înapoi la pagina principală
+            {t("common.backToHome")}
           </Link>
 
           {/* Header */}
           <div className="text-center max-w-3xl mx-auto mb-16">
             <h1 className="text-4xl sm:text-5xl font-bold text-foreground mb-4">
-              Alege planul potrivit pentru tine
+              {t("pricing.title")}
             </h1>
-            <p className="text-lg text-muted-foreground">
-              Începe gratuit și fă upgrade când afacerea ta crește. Fără contracte pe termen lung.
-            </p>
+            <p className="text-lg text-muted-foreground">{t("pricing.subtitle")}</p>
           </div>
 
           {/* Pricing Cards */}
           <div className="grid lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
             {plans.map((plan) => (
               <div
-                key={plan.name}
+                key={plan.key}
                 className={`relative rounded-2xl p-8 ${
                   plan.popular
                     ? "bg-primary text-primary-foreground ring-2 ring-primary shadow-2xl lg:scale-105"
@@ -100,7 +112,7 @@ const Pricing = () => {
               >
                 {plan.popular && (
                   <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-6 py-2 bg-accent text-accent-foreground text-sm font-semibold rounded-full shadow-lg">
-                    Cel mai popular
+                    {t("pricing.mostPopular")}
                   </div>
                 )}
 
@@ -113,9 +125,9 @@ const Pricing = () => {
                     <span className={`text-5xl font-bold ${plan.popular ? "text-primary-foreground" : "text-foreground"}`}>
                       {plan.price}
                     </span>
-                    {plan.period && (
+                    {plan.planType !== "free" && (
                       <span className={plan.popular ? "text-primary-foreground/70" : "text-muted-foreground"}>
-                        {plan.period}
+                        {t("pricing.monthly")}
                       </span>
                     )}
                   </div>
@@ -132,13 +144,9 @@ const Pricing = () => {
                       ) : (
                         <X className={`w-5 h-5 flex-shrink-0 mt-0.5 ${plan.popular ? "text-primary-foreground/40" : "text-muted-foreground/50"}`} />
                       )}
-                      <span className={`text-sm ${
-                        feature.included
-                          ? plan.popular ? "text-primary-foreground" : "text-foreground"
-                          : plan.popular ? "text-primary-foreground/50" : "text-muted-foreground"
-                      }`}>
+                      <span className={`text-sm ${feature.included ? (plan.popular ? "text-primary-foreground" : "text-foreground") : (plan.popular ? "text-primary-foreground/50" : "text-muted-foreground")}`}>
                         {feature.name}
-                        {feature.note && (
+                        {"note" in feature && feature.note && (
                           <span className={`ml-1 ${plan.popular ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
                             ({feature.note})
                           </span>
@@ -148,7 +156,7 @@ const Pricing = () => {
                   ))}
                 </ul>
 
-                <Link to="/signup">
+                <Link to={getButtonLink(plan)} state={{ plan: plan.planType, price: plan.price }}>
                   <Button
                     variant={plan.popular ? "accent" : "outline"}
                     size="lg"
@@ -163,11 +171,9 @@ const Pricing = () => {
 
           {/* FAQ link */}
           <div className="text-center mt-16">
-            <p className="text-muted-foreground mb-4">
-              Ai întrebări despre prețuri sau funcționalități?
-            </p>
+            <p className="text-muted-foreground mb-4">{t("pricing.faqQuestion")}</p>
             <Link to="/#faq" className="text-primary hover:text-primary/80 font-medium">
-              Vezi secțiunea de întrebări frecvente →
+              {t("pricing.faqLink")}
             </Link>
           </div>
         </div>

@@ -1,3 +1,4 @@
+// src/pages/Index.tsx
 import Navbar from "@/components/landing/Navbar";
 import Hero from "@/components/landing/Hero";
 import Features from "@/components/landing/Features";
@@ -12,10 +13,24 @@ const Index = () => {
     <div className="min-h-screen bg-background">
       <Navbar />
       <Hero />
-      <Features />
-      <HowItWorks />
-      <PricingPreview />
-      <FAQ />
+
+      {/* IDs used by Navbar anchor links — must match handleAnchorClick section names */}
+      <div id="features">
+        <Features />
+      </div>
+
+      <div id="how-it-works">
+        <HowItWorks />
+      </div>
+
+      <div id="pricing">
+        <PricingPreview />
+      </div>
+
+      <div id="faq">
+        <FAQ />
+      </div>
+
       <CTA />
       <Footer />
     </div>
