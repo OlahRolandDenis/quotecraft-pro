@@ -1,7 +1,7 @@
 // src/components/landing/Footer.tsx
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FileText, Twitter, Linkedin, Github } from "lucide-react";
+import { FileText } from "lucide-react";
 
 const Footer = () => {
   const { t } = useTranslation();
@@ -49,23 +49,9 @@ const Footer = () => {
               <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center">
                 <FileText className="w-5 h-5 text-primary-foreground" />
               </div>
-              <span className="text-xl font-bold">OfferCraft</span>
+              <span className="text-xl font-bold">Proposo</span>
             </Link>
             <p className="text-background/70 text-sm mb-4">{t('footer.tagline')}</p>
-            <div className="flex gap-4">
-              <a href="https://twitter.com" target="_blank" rel="noopener noreferrer"
-                className="text-background/60 hover:text-background transition-colors">
-                <Twitter className="w-5 h-5" />
-              </a>
-              <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer"
-                className="text-background/60 hover:text-background transition-colors">
-                <Linkedin className="w-5 h-5" />
-              </a>
-              <a href="https://github.com" target="_blank" rel="noopener noreferrer"
-                className="text-background/60 hover:text-background transition-colors">
-                <Github className="w-5 h-5" />
-              </a>
-            </div>
           </div>
 
           {/* Product — anchor links */}
@@ -79,7 +65,6 @@ const Footer = () => {
                 </a>
               </li>
               <li>
-                {/* Pricing DUCE LA SECTIUNEA #pricing */}
                 <a href="#pricing" onClick={handlePricingClick}
                   className="hover:text-background transition-colors cursor-pointer">
                   {t('footer.pricing')}
@@ -159,7 +144,7 @@ const Footer = () => {
 
         {/* Bottom bar */}
         <div className="pt-8 border-t border-background/10 flex items-center justify-center text-sm text-background/50">
-          <p>{t('footer.copyright')}</p>
+          <p>&copy; {new Date().getFullYear()} Proposo. All rights reserved.</p>
         </div>
       </div>
     </footer>

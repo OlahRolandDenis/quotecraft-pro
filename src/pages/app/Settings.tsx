@@ -20,11 +20,11 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Upload, Loader2, Globe, Lock, LogOut, Eye, EyeOff } from "lucide-react";
+import { Upload, Loader2, Globe, Lock, LogOut, Eye, EyeOff, Save } from "lucide-react";
 import AppLayout from "@/components/app/AppLayout";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { getCompanyProfile, saveCompanyProfile, uploadLogo } from "@/services/firestore";
+import { getCompanyProfile, updateCompanyProfile, uploadLogo } from "@/services/firestore";
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 
@@ -104,11 +104,20 @@ const Settings = () => {
     setSaving(true);
     try {
       let newLogoUrl = logoUrl;
-      if (logoFile) newLogoUrl = await uploadLogo(user.uid, logoFile);
-
-      await saveCompanyProfile(user.uid, {
-        companyName, cui, registrationNumber, address, bankAccount, bankName,
-        currency, vatRate, logoUrl: newLogoUrl || undefined,
+      if (logoFile) {
+        newLogoUrl = await uploadLogo(user.uid, logoFile);
+      }
+      
+      await updateCompanyProfile(user.uid, {
+        companyName,
+        cui,
+        registrationNumber,
+        address,
+        bankAccount,
+        bankName,
+        currency,
+        vatRate,
+        logoUrl: newLogoUrl || undefined,
       });
 
       toast({
@@ -142,6 +151,8 @@ const Settings = () => {
       const credential = EmailAuthProvider.credential(user.email, currentPassword);
       await reauthenticateWithCredential(auth.currentUser!, credential);
       await updatePassword(auth.currentUser!, newPassword);
+      
+      // Reset dialog state
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -149,14 +160,14 @@ const Settings = () => {
         title: t('settings.security.successTitle'),
         description: t('settings.security.successDesc'),
       });
-      return true;
+      return true; // Indicate success
     } catch (error: any) {
       const msg =
         error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential'
           ? t('settings.security.errorWrongPassword')
           : t('settings.security.errorGeneric');
       toast({ title: t('common.error'), description: msg, variant: 'destructive' });
-      return false;
+      return false; // Indicate failure
     } finally {
       setSavingPassword(false);
     }
@@ -179,8 +190,7 @@ const Settings = () => {
 
   return (
     <AppLayout>
-      {/* Adăugăm pb-24 ca să nu fie conținut ascuns sub bara sticky */}
-      <div className="p-6 lg:p-8 max-w-3xl pb-24">
+      <div className="p-6 lg:p-8 max-w-3xl mx-auto">
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-2xl lg:text-3xl font-bold text-foreground">{t("settings.title")}</h1>
@@ -188,37 +198,7 @@ const Settings = () => {
         </div>
 
         <div className="space-y-8">
-          {/* Language Selector */}
-          <div className="bg-card rounded-xl border border-border p-6">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                <Globe className="w-5 h-5 text-primary" />
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold text-foreground">{t("settings.language")}</h2>
-                <p className="text-sm text-muted-foreground">{t("settings.languageDesc")}</p>
-              </div>
-            </div>
-            <div className="flex gap-3 flex-wrap">
-              {(["ro", "en", "de"] as const).map((lang) => {
-                const labels = { ro: "🇷🇴 Română", en: "🇬🇧 English", de: "🇩🇪 Deutsch" };
-                return (
-                  <button
-                    key={lang}
-                    onClick={() => handleLanguageChange(lang)}
-                    className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
-                      i18n.language === lang
-                        ? "bg-primary text-primary-foreground border-primary"
-                        : "bg-card text-foreground border-border hover:bg-secondary"
-                    }`}
-                  >
-                    {labels[lang]}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
+          
           {/* Company Profile */}
           <div className="bg-card rounded-xl border border-border p-6">
             <h2 className="text-lg font-semibold text-foreground mb-1">{t("settings.companyProfile")}</h2>
@@ -294,7 +274,7 @@ const Settings = () => {
 
             <div className="flex items-center gap-6">
               {logoUrl ? (
-                <img src={logoUrl} alt="Logo" className="w-24 h-24 object-contain rounded-xl border border-border p-2" />
+                <img src={logoUrl} alt="Logo" className="w-24 h-24 object-contain rounded-xl border border-border p-2 bg-white" />
               ) : (
                 <div className="w-24 h-24 rounded-xl border-2 border-dashed border-border flex items-center justify-center">
                   <Upload className="w-8 h-8 text-muted-foreground" />
@@ -305,7 +285,7 @@ const Settings = () => {
                   {logoUrl ? t("settings.changeLogo") : t("settings.uploadLogo")}
                 </Button>
                 {logoUrl && (
-                  <Button variant="ghost" className="text-destructive hover:text-destructive block" onClick={() => setLogoUrl(null)}>
+                  <Button variant="ghost" className="text-destructive hover:text-destructive block" onClick={() => { setLogoUrl(null); setLogoFile(null); }}>
                     {t("settings.removeLogo")}
                   </Button>
                 )}
@@ -314,7 +294,38 @@ const Settings = () => {
             </div>
           </div>
 
-          {/* ─── Security — Change Password (dialog, nu inline) ────────── */}
+          {/* Language Selector */}
+          <div className="bg-card rounded-xl border border-border p-6">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                <Globe className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">{t("settings.language")}</h2>
+                <p className="text-sm text-muted-foreground">{t("settings.languageDesc")}</p>
+              </div>
+            </div>
+            <div className="flex gap-3 flex-wrap">
+              {(["ro", "en", "de"] as const).map((lang) => {
+                const labels = { ro: "🇷🇴 Română", en: "🇬🇧 English", de: "🇩🇪 Deutsch" };
+                return (
+                  <button
+                    key={lang}
+                    onClick={() => handleLanguageChange(lang)}
+                    className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                      i18n.language === lang
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-card text-foreground border-border hover:bg-secondary"
+                    }`}
+                  >
+                    {labels[lang]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Security — Change Password */}
           <div className="bg-card rounded-xl border border-border p-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -327,60 +338,55 @@ const Settings = () => {
                 </div>
               </div>
               <Button variant="outline" onClick={() => setShowPasswordDialog(true)}>
-                {t('settings.security.savePassword', 'Change password')}
+                {t('settings.security.savePassword')}
+              </Button>
+            </div>
+          </div>
+          
+          {/* Save Card - This replaces the sticky bar */}
+          <div className="bg-card rounded-xl border border-border p-6 mt-8">
+             <div className="flex items-center justify-between">
+               <div>
+                  <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
+                    <Save className="w-5 h-5 text-primary" />
+                    {t("settings.saveChanges")}
+                  </h2>
+                  <p className="text-sm text-muted-foreground mt-1">{t("settings.unsavedChanges")}</p>
+               </div>
+              <Button variant="accent" size="lg" onClick={handleSave} disabled={saving} className="min-w-[160px]">
+                {saving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    {t("settings.saving")}
+                  </>
+                ) : (
+                  t("settings.saveChanges")
+                )}
               </Button>
             </div>
           </div>
 
-          {/* ─── Account — Logout ────────────────────────────────────────── */}
+          {/* Account — Logout */}
           <div className="bg-card rounded-xl border border-border p-6">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 rounded-xl bg-destructive/10 flex items-center justify-center">
-                <LogOut className="w-5 h-5 text-destructive" />
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold text-foreground">{t('settings.account.title')}</h2>
-                <p className="text-sm text-muted-foreground">{t('settings.account.subtitle')}</p>
-              </div>
-            </div>
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-foreground">{t('settings.account.logout')}</p>
-                <p className="text-sm text-muted-foreground">{t('settings.account.logoutDesc')}</p>
-              </div>
-              <Button
-                variant="outline"
-                className="text-destructive border-destructive/30 hover:bg-destructive/10"
-                onClick={handleLogout}
-              >
-                <LogOut className="w-4 h-4" />
-                {t('settings.account.logoutButton')}
-              </Button>
+                <div>
+                    <h2 className="text-lg font-semibold text-destructive">{t('settings.account.logout')}</h2>
+                    <p className="text-sm text-muted-foreground">{t('settings.account.logoutDesc')}</p>
+                </div>
+                <Button
+                    variant="outline"
+                    className="text-destructive border-destructive/30 hover:bg-destructive/10"
+                    onClick={handleLogout}
+                >
+                    <LogOut className="w-4 h-4 mr-2" />
+                    {t('settings.account.logoutButton')}
+                </Button>
             </div>
           </div>
         </div>
       </div>
 
-      {/* ─── Sticky Save Bar ─────────────────────────────────────────────── */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-sm border-t border-border">
-        <div className="max-w-3xl mx-auto px-6 lg:px-8 py-4 flex items-center justify-between">
-          <p className="text-sm text-muted-foreground hidden sm:block">
-            {t('settings.unsavedChanges', 'Save your changes before leaving.')}
-          </p>
-          <Button variant="accent" size="lg" onClick={handleSave} disabled={saving} className="ml-auto min-w-[160px]">
-            {saving ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                {t("settings.saving")}
-              </>
-            ) : (
-              t("settings.saveChanges")
-            )}
-          </Button>
-        </div>
-      </div>
-
-      {/* ─── Password Dialog ─────────────────────────────────────────────── */}
+      {/* Password Dialog */}
       <Dialog open={showPasswordDialog} onOpenChange={(open) => {
         setShowPasswordDialog(open);
         if (!open) {
@@ -409,7 +415,7 @@ const Settings = () => {
                 <Input
                   id="dlg-currentPw"
                   type={showCurrentPw ? 'text' : 'password'}
-                  placeholder={t('settings.security.currentPasswordPlaceholder')}
+                  placeholder="••••••••"
                   value={currentPassword}
                   onChange={e => setCurrentPassword(e.target.value)}
                   className="pr-10"
@@ -431,7 +437,7 @@ const Settings = () => {
                 <Input
                   id="dlg-newPw"
                   type={showNewPw ? 'text' : 'password'}
-                  placeholder={t('settings.security.newPasswordPlaceholder')}
+                  placeholder="••••••••"
                   value={newPassword}
                   onChange={e => setNewPassword(e.target.value)}
                   className="pr-10"
@@ -455,7 +461,7 @@ const Settings = () => {
               <Input
                 id="dlg-confirmPw"
                 type="password"
-                placeholder={t('settings.security.confirmPasswordPlaceholder')}
+                placeholder="••••••••"
                 value={confirmPassword}
                 onChange={e => setConfirmPassword(e.target.value)}
                 className="mt-1.5"

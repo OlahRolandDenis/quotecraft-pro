@@ -63,7 +63,7 @@ const Navbar = () => {
             <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center">
               <FileText className="w-5 h-5 text-primary-foreground" />
             </div>
-            <span className="text-xl font-bold text-foreground">OfferCraft</span>
+            <span className="text-xl font-bold text-foreground">Proposo</span>
           </Link>
 
           {/* Desktop nav links */}

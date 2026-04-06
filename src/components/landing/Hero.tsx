@@ -76,7 +76,7 @@ const Hero = () => {
                   </div>
                   <div className="flex-1 mx-4">
                     <div className="bg-background rounded-md px-3 py-1.5 text-xs text-muted-foreground max-w-md mx-auto">
-                      app.offercraft.ro/offers/new
+                      app.proposo.ro/offers/new
                     </div>
                   </div>
                 </div>
